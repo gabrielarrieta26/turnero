@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mis Turnos</title>
+  <link rel="icon" type="image/jpeg" th:href="@{/img/calenCal.jpg(v=20261128a)}" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" th:href="@{/css/calendario.css(v=20261128g)}" />
+</head>
+
+<body id="app-body"
+            th:attr="data-usuario-id=${usuarioId}, data-anio=${anioActual}, data-mes=${mesActual}, data-ctx=@{/}, data-csrf=${_csrf.token}"
+            class="bg-slate-950 text-slate-100 min-h-screen antialiased">
+
+<div class="max-w-6xl mx-auto px-4 py-6 space-y-5">
+
+  <!-- Header: control de turnos rotativos -->
+  <header class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+
+      <div class="flex items-center gap-3">
+        <img th:src="@{/img/calenCal.jpg(v=20261128a)}"
+             alt="Logo de Turnero"
+             class="w-10 h-10 rounded-xl object-cover border border-slate-700 shrink-0" />
+        <div>
+          <h1 class="text-base font-bold tracking-tight text-white">Mis Turnos</h1>
+          <p class="text-xs text-slate-400">Tocá cualquier día para elegir el turno o marcar un feriado 🎉</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnAnterior" type="button" class="btn-nav">&larr;</button>
+
+        <select id="selectMes" class="control-input">
+          <option value="1">Enero</option>
+          <option value="2">Febrero</option>
+          <option value="3">Marzo</option>
+          <option value="4">Abril</option>
+          <option value="5">Mayo</option>
+          <option value="6">Junio</option>
+          <option value="7">Julio</option>
+          <option value="8">Agosto</option>
+          <option value="9">Septiembre</option>
+          <option value="10">Octubre</option>
+          <option value="11">Noviembre</option>
+          <option value="12">Diciembre</option>
+        </select>
+
+        <input id="inputAnio" type="number" min="2000" max="2100"
+               th:value="${anioActual}"
+               class="control-input w-24 text-center" />
+
+        <button id="btnSiguiente" type="button" class="btn-nav">&rarr;</button>
+
+        <div class="flex rounded-xl bg-slate-800 p-1 border border-slate-700 ml-1">
+          <button id="btnVistaMensual" type="button" class="btn-vista activa">Mes</button>
+          <button id="btnVistaAnual" type="button" class="btn-vista">Año</button>
+        </div>
+
+        <div class="w-px h-8 bg-slate-700 mx-1"></div>
+
+        <button id="btnAplicarBucle" type="button" class="btn-bucle">Aplicar bucle</button>
+
+        <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none"
+               title="El patrón se regenera solo en los días vacíos">
+          <input id="chkAutoBucle" type="checkbox" class="check-auto" />
+          Guardar automático ♾️
+        </label>
+      </div>
+    </div>
+
+    <div id="estadoMensaje" class="estado-mensaje mt-2"></div>
+
+    <p class="mt-3 pt-3 border-t border-slate-800 text-xs text-slate-500">
+      Para aplicar el bucle, marcá primero tu patrón en el calendario:
+      <strong class="text-slate-300">2 semanas</strong> si trabajás 2 turnos o
+      <strong class="text-slate-300">3 semanas</strong> si trabajás 3. Los días sin marcar quedan libres.
+    </p>
+
+    <!-- Barra secundaria: acciones rápidas -->
+    <div class="mt-3 pt-3 border-t border-slate-800 flex flex-wrap items-center gap-2">
+      <button id="btnPatron626262" type="button" class="btn-atajo">Ejemplo 6M·2L·6T·2L·6N·2L (24 días)</button>
+      <button id="btnEliminarBucle" type="button" class="btn-peligro"
+              title="Borra el patrón guardado y todos los turnos desde el inicio del ciclo">
+        Eliminar bucle y turnos
+      </button>
+      <button id="btnBorrarRango" type="button" class="btn-peligro">Borrar mes</button>
+      <button id="btnBorrarAnio" type="button" class="btn-peligro">Borrar año</button>
+
+      <a th:if="${esAdmin}" th:href="@{/admin}" class="btn-atajo">Usuarios</a>
+      <form th:action="@{/logout}" method="post">
+        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+        <button type="submit" class="btn-nav">Salir</button>
+      </form>
+    </div>
+  </header>
+
+  <!-- Calendario protagonista -->
+  <main id="contenedorCalendario" class="space-y-6"></main>
+
+  <!-- Resumen + acceso al cálculo -->
+  <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-3">
+      <h2 class="text-sm font-semibold text-slate-300">Resumen del período</h2>
+      <a th:href="@{/calcular(usuarioId=${usuarioId})}" class="btn-calcular">
+        Calcular sueldo →
+      </a>
+    </div>
+    <div id="resumenTurnos" class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm"></div>
+  </section>
+
+</div>
+
+<!-- Popup para elegir turno -->
+<div id="popupTurno" class="popup-overlay hidden">
+  <div class="popup-card" role="dialog" aria-modal="true" aria-labelledby="popupTitulo">
+    <div class="flex items-center justify-between mb-4">
+      <h3 id="popupTitulo" class="text-sm font-bold text-white">Elegir turno</h3>
+      <button id="popupCerrar" type="button" class="popup-cerrar" aria-label="Cerrar">✕</button>
+    </div>
+    <p id="popupFecha" class="text-xs text-slate-400 mb-3"></p>
+    <div id="popupOpciones" class="grid grid-cols-1 gap-2"></div>
+
+    <div class="mt-3 border-t border-slate-800 pt-3 space-y-2">
+      <p class="text-xs font-semibold text-slate-400">Marcación de feriado</p>
+      <button id="popupFeriadoTrabajado" type="button" class="btn-feriado w-full">✅ Feriado trabajado · mantiene el turno</button>
+      <button id="popupFeriadoNoTrabajado" type="button" class="btn-feriado w-full">🏖️ Feriado no trabajado · pasa a Libre</button>
+      <button id="popupQuitarFeriado" type="button" class="btn-peligro w-full hidden">Quitar feriado</button>
+    </div>
+
+    <button id="popupQuitar" type="button" class="btn-peligro w-full mt-3">Quitar turno (dejar vacío)</button>
+  </div>
+</div>
+
+<script th:src="@{/js/calendario.js(v=20261128e)}"></script>
+</body>
+</html>

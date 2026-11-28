@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Turnero — Calcular sueldo</title>
+  <link rel="icon" type="image/jpeg" th:href="@{/img/calenCal.jpg(v=20261128a)}" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" th:href="@{/css/calendario.css(v=20261128g)}" />
+</head>
+
+<body id="app-body"
+            th:attr="data-usuario-id=${usuarioId}, data-ctx=@{/}, data-csrf=${_csrf.token}"
+            class="bg-slate-950 text-slate-100 min-h-screen antialiased">
+
+<div class="max-w-6xl mx-auto px-4 py-6 space-y-6">
+
+  <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-slate-900 border border-slate-800 rounded-2xl p-4">
+    <div class="flex items-center gap-3">
+      <img th:src="@{/img/calenCal.jpg(v=20261128a)}"
+           alt="Logo de Turnero"
+           class="w-10 h-10 rounded-xl object-cover border border-slate-700 shrink-0" />
+      <div>
+        <h1 class="text-xl font-bold tracking-tight text-white">Calcular sueldo</h1>
+        <p class="text-sm text-slate-400">Liquidación según los turnos marcados en el rango elegido</p>
+      </div>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <a th:href="@{/}" class="btn-nav">← Volver al calendario</a>
+      <a th:if="${esAdmin}" th:href="@{/admin}" class="btn-atajo">Usuarios</a>
+      <form th:action="@{/logout}" method="post">
+        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+        <button type="submit" class="btn-nav">Salir</button>
+      </form>
+    </div>
+  </header>
+
+  <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+
+    <!-- Formulario -->
+    <section class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+      <h2 class="text-sm font-semibold text-slate-300">Datos del cálculo</h2>
+
+      <div>
+        <label class="bloque-titulo" for="fechaInicio">Desde</label>
+        <input id="fechaInicio" type="date" class="control-input w-full"
+               th:value="${fechaInicio}" />
+      </div>
+      <div>
+        <label class="bloque-titulo" for="fechaFin">Hasta</label>
+        <input id="fechaFin" type="date" class="control-input w-full"
+               th:value="${fechaFin}" />
+      </div>
+
+      <div class="border-t border-slate-800 pt-4 space-y-4">
+        <div>
+          <label class="bloque-titulo" for="valorHora">Valor / hora ($)</label>
+          <input id="valorHora" type="number" min="0" step="0.01" value="0" class="control-input w-full" />
+        </div>
+        <div>
+          <label class="bloque-titulo" for="antiguedad">Antigüedad (años)</label>
+          <input id="antiguedad" type="number" min="0" step="1" value="0" class="control-input w-full" />
+        </div>
+        <div>
+          <label class="bloque-titulo" for="porcentajeNocturnidad">Recargo nocturno (%) · 21:00 a 06:00</label>
+          <input id="porcentajeNocturnidad" type="number" min="0" step="0.01" value="13" class="control-input w-full" />
+        </div>
+        <div>
+          <label class="bloque-titulo" for="descuento">Descuento (%)</label>
+          <input id="descuento" type="number" min="0" step="0.01" value="0" class="control-input w-full" />
+        </div>
+        <div>
+          <label class="bloque-titulo" for="horasFeriado">Horas feriado (al valor hora normal)</label>
+          <input id="horasFeriado" type="number" min="0" step="0.01" value="0" class="control-input w-full" />
+          <p class="text-xs text-slate-500 mt-1">Se precarga con 8 hs por cada feriado marcado. Podés cambiar el total.</p>
+        </div>
+        <div class="border-t border-slate-800 pt-4">
+          <label class="bloque-titulo">Feriados del período</label>
+          <div id="listaFeriados" class="space-y-1 text-xs text-slate-300"></div>
+        </div>
+        <div>
+          <label class="bloque-titulo" for="bono">Bono adicional ($)</label>
+          <input id="bono" type="number" min="0" step="0.01" value="0" class="control-input w-full" />
+        </div>
+      </div>
+
+      <button id="btnCalcular" type="button" class="btn-calcular w-full">Calcular</button>
+      <div id="mensajeCalcular" class="estado-mensaje"></div>
+    </section>
+
+    <!-- Resultado -->
+    <section class="lg:col-span-3 space-y-4">
+      <div id="sinResultado" class="bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center text-slate-500 text-sm">
+        Cargá los datos y tocá <strong class="text-slate-300">Calcular</strong> para ver el resultado.
+      </div>
+
+      <div id="resultado" class="hidden space-y-4">
+        <div class="grid grid-cols-2 gap-3">
+          <div class="tarjeta-resultado">
+            <p>Sueldo bruto</p>
+            <p id="resBruto" class="numero-destacado">—</p>
+          </div>
+          <div class="tarjeta-resultado">
+            <p>Sueldo neto</p>
+            <p id="resNeto" class="numero-destacado text-emerald-400">—</p>
+          </div>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <h2 class="text-sm font-semibold text-slate-300 mb-4">Detalle del cálculo</h2>
+          <div id="detalleCalculo" class="space-y-2 text-sm"></div>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <h2 class="text-sm font-semibold text-slate-300 mb-4">Feriados del período</h2>
+          <div id="detalleFeriados" class="space-y-2 text-sm"></div>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <h2 class="text-sm font-semibold text-slate-300 mb-4">Turnos del período</h2>
+          <div id="detalleTurnos" class="space-y-2 text-sm"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script th:src="@{/js/calcular.js(v=20261128a)}"></script>
+</body>
+</html>
